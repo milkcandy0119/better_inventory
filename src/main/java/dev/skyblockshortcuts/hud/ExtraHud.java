@@ -26,6 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class ExtraHud {
     private static final long TIMEOUT = 3000;
+    private static final int MAX_PICTURES = 10;
     private static final Identifier SOUND = Identifier.fromNamespaceAndPath("skyblockshortcuts", "extra");
     private static final Identifier[] FRAMES = new Identifier[27];
     private static final List<Picture> PICTURES = new ArrayList<>();
@@ -97,6 +98,7 @@ public final class ExtraHud {
         }
         if (combo > 10 && combo % 5 == 0) {
             var r = ThreadLocalRandom.current();
+            if (PICTURES.size() >= MAX_PICTURES) PICTURES.remove(0);
             PICTURES.add(new Picture((float)r.nextDouble(0.12, 0.88), (float)r.nextDouble(0.12, 0.82),
                     (float)r.nextDouble(0.12, 0.30), (float)r.nextDouble(-Math.PI, Math.PI), now));
         }
