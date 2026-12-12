@@ -51,10 +51,10 @@ public final class ExtraHud {
         if (!ShortcutConfig.get().extraEnabled || mc.player == null || mc.level == null) return;
         long now = System.currentTimeMillis();
         if (combo != 0 && now - lastAction >= TIMEOUT) reset(mc);
-        if (combo == 0) { tintFrom = randomColor(); tintTo = randomColor(); tintStart = now; }
         lastAction = now;
         combo++;
         if (combo == 10) {
+            tintFrom = randomColor(); tintTo = randomColor(); tintStart = now;
             music = new Loop();
             mc.getSoundManager().play(music);
         }
@@ -76,13 +76,15 @@ public final class ExtraHud {
     private static void render(GuiGraphicsExtractor g) {
         if (!ShortcutConfig.get().extraEnabled || combo == 0) return;
         long now = System.currentTimeMillis();
-        if (now - tintStart >= 1800) { tintFrom = tintTo; tintTo = randomColor(); tintStart = now; }
-        double t = Math.max(0, Math.min(1, (now - tintStart) / 1800.0));
-        t = t * t * (3 - 2 * t);
-        int red = blend(tintFrom >> 16 & 255, tintTo >> 16 & 255, t);
-        int green = blend(tintFrom >> 8 & 255, tintTo >> 8 & 255, t);
-        int blue = blend(tintFrom & 255, tintTo & 255, t);
-        g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x35000000 | red << 16 | green << 8 | blue);
+        if (combo >= 10) {
+            if (now - tintStart >= 1800) { tintFrom = tintTo; tintTo = randomColor(); tintStart = now; }
+            double t = Math.max(0, Math.min(1, (now - tintStart) / 1800.0));
+            t = t * t * (3 - 2 * t);
+            int red = blend(tintFrom >> 16 & 255, tintTo >> 16 & 255, t);
+            int green = blend(tintFrom >> 8 & 255, tintTo >> 8 & 255, t);
+            int blue = blend(tintFrom & 255, tintTo & 255, t);
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x35000000 | red << 16 | green << 8 | blue);
+        }
         for (Picture picture : PICTURES) {
             int frame = (int)((now - picture.created()) / 100 % FRAMES.length);
             int size = Math.max(24, Math.round(g.guiHeight() * picture.size()));
@@ -106,7 +108,7 @@ public final class ExtraHud {
 
     private static final class Loop extends AbstractTickableSoundInstance {
         Loop() {
-            super(SoundEvent.createVariableRangeEvent(SOUND), SoundSource.RECORDS, SoundInstance.createUnseededRandom());
+            super(SoundEvent.createVariableRangeEvent(SOUND), SoundSource.MASTER, SoundInstance.createUnseededRandom());
             looping = true; relative = true; attenuation = SoundInstance.Attenuation.NONE;
             volume = (float)Math.max(0, Math.min(1, ShortcutConfig.get().extraVolume));
         }
