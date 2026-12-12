@@ -58,6 +58,8 @@ Locking and movement/drop protection were tested in an isolated single-player wo
 
 ## Version history
 
+- **1.11.0** — Update.
+
 - **1.10.0** — Added the mining cooldown HUD, crosshair ring, ready alert, beta timer mode, and reorganized settings.
 
 - **1.9.0** — Grouped settings, added an option to hide shortcut controls, and enabled multiple swap links per hotbar slot.
