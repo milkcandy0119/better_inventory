@@ -2,7 +2,7 @@
   "required": true,
   "package": "dev.skyblockshortcuts.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["InventoryScreenMixin", "ContainerScreenAccessor", "GameModeLockMixin", "MinecraftLockMixin"],
+  "client": ["InventoryScreenMixin", "ContainerScreenAccessor", "GameModeLockMixin", "MinecraftLockMixin", "ClientLevelMiningMixin"],
   "injectors": {"defaultRequire": 1}
 }
 

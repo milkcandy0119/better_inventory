@@ -2,7 +2,6 @@ package dev.skyblockshortcuts.hud;
 
 import dev.skyblockshortcuts.config.ShortcutConfig;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
@@ -14,11 +13,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class ExtraHud {
@@ -26,6 +29,8 @@ public final class ExtraHud {
     private static final Identifier SOUND = Identifier.fromNamespaceAndPath("skyblockshortcuts", "extra");
     private static final Identifier[] FRAMES = new Identifier[27];
     private static final List<Picture> PICTURES = new ArrayList<>();
+    private static final Map<BlockPos, Target> TARGETS = new HashMap<>();
+    private static final Map<BlockPos, Long> RECENT_BREAKS = new HashMap<>();
     private static int combo;
     private static long lastAction;
     private static long tintStart;
@@ -33,17 +38,49 @@ public final class ExtraHud {
     private static Object previousLevel;
     private static Loop music;
     private record Picture(float x, float y, float size, float angle, long created) {}
+    private record Target(BlockState state, long time) {}
     private ExtraHud() {}
 
     public static void register() {
         for (int i = 0; i < FRAMES.length; i++) FRAMES[i] = Identifier.fromNamespaceAndPath("skyblockshortcuts", String.format(java.util.Locale.ROOT, "textures/extra/frame_%02d.png", i));
-        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> hit());
-        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (player == Minecraft.getInstance().player && entity instanceof Enemy) hit();
-            return InteractionResult.PASS;
-        });
+        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> mined(pos));
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath("skyblockshortcuts", "extra_hud"), (g, tick) -> render(g));
+    }
+
+    private static boolean onHypixel(Minecraft mc) {
+        var server = mc.getCurrentServer();
+        if (server == null) return false;
+        String host = server.ip.toLowerCase(Locale.ROOT).split(":", 2)[0];
+        return host.equals("hypixel.net") || host.endsWith(".hypixel.net");
+    }
+
+    /** Records a block the player is actively mining, without affecting the mining operation. */
+    public static void observeMiningTarget(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ShortcutConfig.get().extraEnabled || mc.level == null || mc.player == null || !onHypixel(mc)) return;
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.isAir() || state.is(Blocks.BEDROCK)) return;
+        TARGETS.put(pos.immutable(), new Target(state, System.currentTimeMillis()));
+    }
+
+    /** Correlates server-side mining replacements with recently mined player targets. */
+    public static void observeServerBlock(BlockPos pos, BlockState state) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ShortcutConfig.get().extraEnabled || mc.level == null || !onHypixel(mc)) return;
+        Target target = TARGETS.get(pos);
+        if (target == null || System.currentTimeMillis() - target.time() > 2000 || target.state().getBlock() == state.getBlock()) return;
+        if (!state.isAir() && !state.is(Blocks.BEDROCK) && !state.is(Blocks.POLISHED_DIORITE)) return;
+        mined(pos);
+    }
+
+    private static void mined(BlockPos pos) {
+        if (!ShortcutConfig.get().extraEnabled) return;
+        long now = System.currentTimeMillis();
+        TARGETS.remove(pos);
+        Long previous = RECENT_BREAKS.put(pos.immutable(), now);
+        if (previous != null && now - previous < 500) return;
+        hit();
     }
 
     private static void hit() {
@@ -66,7 +103,10 @@ public final class ExtraHud {
     }
 
     public static void tick(Minecraft mc) {
-        if (mc.level != previousLevel) { reset(mc); previousLevel = mc.level; }
+        if (mc.level != previousLevel) { reset(mc); TARGETS.clear(); RECENT_BREAKS.clear(); previousLevel = mc.level; }
+        long now = System.currentTimeMillis();
+        TARGETS.values().removeIf(target -> now - target.time() > 2000);
+        RECENT_BREAKS.values().removeIf(time -> now - time > 2000);
         if (combo > 0 && (!ShortcutConfig.get().extraEnabled || mc.player == null || mc.level == null || System.currentTimeMillis() - lastAction >= TIMEOUT)) reset(mc);
     }
     private static void reset(Minecraft mc) {
