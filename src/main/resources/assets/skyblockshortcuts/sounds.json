@@ -1,0 +1,7 @@
+{
+  "extra": {
+    "sounds": [
+      { "name": "skyblockshortcuts:extra", "stream": true }
+    ]
+  }
+}

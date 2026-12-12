@@ -3,7 +3,10 @@ package dev.skyblockshortcuts.ui;
 import dev.skyblockshortcuts.config.ShortcutConfig;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.network.chat.Component;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -11,9 +14,11 @@ import java.util.function.Consumer;
 public final class SettingsScreen extends Screen {
     private final Screen parent;
     private int contentY, columnWidth, leftX, rightX;
+    private static boolean extraVisible;
+    private int titleClicks;
     public SettingsScreen(Screen parent) { super(Component.translatable("skyblockshortcuts.settings.title")); this.parent = parent; }
     @Override protected void init() {
-        int y = Math.max(12, (height - 190) / 2);
+        int y = extraVisible ? Math.max(0, (height - 225) / 2) : Math.max(12, (height - 190) / 2);
         columnWidth = Math.min(200, Math.max(100, (width - 30) / 2));
         leftX = width / 2 - columnWidth - 5;
         rightX = width / 2 + 5;
@@ -34,7 +39,18 @@ public final class SettingsScreen extends Screen {
             b.setMessage(readySourceLabel(c.miningReadyFromTimer));
         }).bounds(rightX, y + 136, columnWidth, 17).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(width / 2 - 100, y + 162, 200, 20).build());
+        if (extraVisible) {
+            addRenderableWidget(Button.builder(extraLabel(c.extraEnabled), b -> {
+                c.extraEnabled = !c.extraEnabled; ShortcutConfig.save(); b.setMessage(extraLabel(c.extraEnabled));
+            }).bounds(width / 2 - 100, y + 184, 200, 17).build());
+            addRenderableWidget(new AbstractSliderButton(width / 2 - 100, y + 202, 200, 17, volumeLabel(c.extraVolume), Math.max(0, Math.min(1, c.extraVolume))) {
+                @Override protected void updateMessage() { setMessage(volumeLabel(value)); }
+                @Override protected void applyValue() { c.extraVolume = value; ShortcutConfig.save(); }
+            });
+        }
     }
+    private Component extraLabel(boolean enabled) { return Component.literal("通透mod：" + (enabled ? "開啟" : "關閉")); }
+    private Component volumeLabel(double value) { return Component.literal("音量：" + Math.round(value * 100) + "%"); }
     private void toggle(int x, int y, String key, BooleanSupplier get, Consumer<Boolean> set) {
         addRenderableWidget(Button.builder(label(key, get.getAsBoolean()), b -> {
             set.accept(!get.getAsBoolean()); ShortcutConfig.save(); b.setMessage(label(key, get.getAsBoolean()));
@@ -43,6 +59,14 @@ public final class SettingsScreen extends Screen {
     private Component label(String key, boolean enabled) { return Component.translatable("skyblockshortcuts.settings." + key, Component.translatable(enabled ? "options.on" : "options.off")); }
     private Component readySourceLabel(boolean timer) { return Component.translatable(timer ? "skyblockshortcuts.settings.mining_source_timer" : "skyblockshortcuts.settings.mining_source_chat"); }
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        int halfTitle = (font.width(title) + 1) / 2;
+        if (!extraVisible && event.button() == InputConstants.MOUSE_BUTTON_LEFT && event.x() >= width / 2 - halfTitle && event.x() <= width / 2 + halfTitle && event.y() >= contentY && event.y() < contentY + font.lineHeight) {
+            if (++titleClicks >= 3) { extraVisible = true; rebuildWidgets(); }
+            return true;
+        }
+        return super.mouseClicked(event, twice);
+    }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float delta) {
         g.centeredText(font, title, width / 2, contentY, 0xFFFFFFFF);
         category(g, "shortcuts", leftX, contentY + 38);
